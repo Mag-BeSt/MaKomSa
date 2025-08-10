@@ -7,6 +7,7 @@ linioj = 3
 kolumnoj = 4
 labirinto = []
 maks_sumo = 0
+maks_lab_vojo = None
 
 # funkcja inicjalizująca labirynt
 def init_labirinto():
@@ -19,86 +20,100 @@ def init_labirinto():
         labirinto.append(ln)
     labirinto[-1][-1] = 0
 
-def print_kolore():
+def print_kolore(labirinto):
+    output = "┌" + "───────" * len(labirinto[0])
+    print(output[0:-1] + "┐")
     for ln in labirinto:
+        print("│", end="")
         for n in ln:
-            if (n%2==0):
-                print(Back.GREEN + " " +str(n) + "\t", end="")
-                print(Style.RESET_ALL, end="")
+            cell = f"{int(n):^5}" if n != 0 else "  .  "
+            if n == 0:
+                print(cell, end=" │")
+            elif n % 2 == 0:
+                print(Back.GREEN + cell + Style.RESET_ALL, end=" │")
             else:
-                print(" " + str(n) + "\t", end="")
-            # print(Fore.RED + 'some red text')
+                print(Back.RED + cell + Style.RESET_ALL, end=" │")
         print()
+    output = "└" + "───────" * len(labirinto[0])
+    print(output[0:-1] + "┘")
 
-def eliro(lab_ok, i, j):
-    visited = np.zeros_like(lab_ok)
+def eliro(lab_vojo_pre, i, j, sumo):
+    lab_vojo = copy.deepcopy(lab_vojo_pre)
+    visited = np.zeros_like(lab_vojo)
     stack = [(i, j, 0)]
     while stack:
         x, y, steps = stack.pop()
         if (x == 0 and y == 0):
+            global maks_sumo, maks_lab_vojo
+            maks_sumo = sumo
+            maks_lab_vojo = lab_vojo
             return steps
-        if (x > 0 and lab_ok[x-1][y] == 1 and visited[x-1][y] == 0):
+        if (x > 0 and lab_vojo[x-1][y] == 0 and visited[x-1][y] == 0):
             visited[x-1][y] = 1
             stack.append((x-1, y, steps + 1))
-        if (y > 0 and lab_ok[x][y-1] == 1 and visited[x][y-1] == 0):
+        if (y > 0 and lab_vojo[x][y-1] == 0 and visited[x][y-1] == 0):
             visited[x][y-1] = 1
             stack.append((x, y-1, steps + 1))
-        if (x < linioj-1 and lab_ok[x+1][y] == 1 and visited[x+1][y] == 0):
+        if (x < linioj-1 and lab_vojo[x+1][y] == 0 and visited[x+1][y] == 0):
             visited[x+1][y] = 1
             stack.append((x+1, y, steps + 1))
-        if (y < kolumnoj-1 and lab_ok[x][y+1] == 1 and visited[x][y+1] == 0):
+        if (y < kolumnoj-1 and lab_vojo[x][y+1] == 0 and visited[x][y+1] == 0):
             visited[x][y+1] = 1
             stack.append((x, y+1, steps + 1))
     return -1
 
-def pasxo(sumo, lab_ok_pre, i, j):
-    global maks_sumo
+def pasxo(sumo, lab_vojo_pre, i, j, krok):
+    global maks_sumo, maks_lab_vojo
     sumo += labirinto[i][j]
-    lab_ok = copy.deepcopy(lab_ok_pre)
-    lab_ok[i, j] = 0
-    #print(lab_ok)
-    if (maks_sumo < sumo):
-        # todo
-        # funkcja sprawdzająca czy jest wyjście z labiryntu tylko po polach z 1 w tabeli lab_ok. Wyjście jest w polu lab_ok[0,0].
-        if eliro(lab_ok, i, j) != -1:
-            maks_sumo = sumo
+    lab_vojo = copy.deepcopy(lab_vojo_pre)
+    lab_vojo[i, j] = krok
+    
 
     # nepara fino
-    if (labirinto[i][j] % 2 == 1): return
+    if (labirinto[i][j] % 2 == 1): 
+        if (maks_sumo < sumo):
+            eliro(lab_vojo, i, j, sumo)
+            return
+        return
 
     # supren
     if (i > 0):
-        if lab_ok[i-1][j]:
-            pasxo(sumo, lab_ok, i - 1, j)
+        if lab_vojo[i-1][j] == 0:
+            pasxo(sumo, lab_vojo, i - 1, j, krok + 1)
     # maldekstren
     if (j > 0):
-        if lab_ok[i][j-1]:
-            pasxo(sumo, lab_ok, i, j - 1)
+        if lab_vojo[i][j-1] == 0:
+            pasxo(sumo, lab_vojo, i, j - 1, krok + 1)
     # suben
     if (i < linioj-1):
-        if lab_ok[i+1][j]:
-            pasxo(sumo, lab_ok, i + 1, j)
+        if lab_vojo[i+1][j] == 0:
+            pasxo(sumo, lab_vojo, i + 1, j, krok + 1)
     # dekstren
     if (j < kolumnoj-1):
-        if lab_ok[i][j+1]:
-            pasxo(sumo, lab_ok, i, j + 1)
+        if lab_vojo[i][j+1] == 0:
+            pasxo(sumo, lab_vojo, i, j + 1, krok + 1)
     return
-
 
 def algoritmo():
     sumo = 0
-    lab_ok = np.ones((linioj, kolumnoj))
+    lab_vojo = np.zeros((linioj, kolumnoj))
     i = linioj-1
     j = kolumnoj-1
-    pasxo(sumo, lab_ok, i, j)
+    pasxo(sumo, lab_vojo, i, j, 1)
     return
-
 
 # wykonaj ten kod 10 razy
 print("MaKomSa ~Ben")
 for idx in range(10):
-    print(f"\nLabirynt nr {idx+1}:")
+    maks_sumo = 0
+    maks_lab_vojo = None
+
+    print()
+    print(Back.YELLOW, f"Labirynt nr {idx+1}:", Style.RESET_ALL)
     init_labirinto()
-    print_kolore()
+    print_kolore(labirinto)
+    print()
+    print(Back.YELLOW, "Droga:", Style.RESET_ALL)
     algoritmo()
+    print_kolore(maks_lab_vojo)
     print(Back.BLUE, "Maksymalna suma:", maks_sumo, Style.RESET_ALL)
